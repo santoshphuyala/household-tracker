@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Household Tracker</title>
+<meta name="claude:search" content="Household tracker with BS and AD date toggle and a Bikram Sambat date picker. Modules for LPG gas refills, submeter readings with bills, water tanker deliveries, milk delivery, rent received, recurring bills, spending, chores and shopping list. Edit and delete entries, remembers last used values, JSON, incremental and Excel backup with restore preview. Also monthly reports with charts, tenant statements, home reminders, festival and event dates, and meter usage trend charts.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#eef2f1;--card:#fff;--tx:#16282b;--mu:#5e7275;--ac:#0f6b6b;--acs:#d9ecea;--wa:#c27d00;--da:#b3352b;--bd:#d3dcdb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1b1d;--card:#172a2d;--tx:#e6f0ef;--mu:#93aaad;--ac:#4cc2b8;--acs:#1d3a3c;--wa:#f0b43c;--da:#ff7b6e;--bd:#2a4347}}
+:root[data-theme="dark"]{--bg:#0f1b1d;--card:#172a2d;--tx:#e6f0ef;--mu:#93aaad;--ac:#4cc2b8;--acs:#1d3a3c;--wa:#f0b43c;--da:#ff7b6e;--bd:#2a4347}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{max-width:760px;margin:0 auto;padding:18px 16px 4px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:24px;font-weight:800;margin:0;letter-spacing:-.4px}.mu,.sub{color:var(--mu);font-size:13px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:4px;overflow-x:auto;max-width:760px;margin:0 auto;padding:8px 12px;border-bottom:1px solid var(--bd)}
+nav a{padding:7px 14px;border-radius:99px;color:var(--mu);text-decoration:none;font-weight:500;white-space:nowrap}
+nav a.on{background:var(--ac);color:var(--bg);font-weight:700}
+main{max-width:760px;margin:0 auto;padding:14px 16px 60px}
+h2{font-size:17px;margin:20px 0 8px;font-weight:700}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card);border-left:5px solid var(--ac);border-radius:4px 10px 10px 4px;margin-bottom:8px}
+.row.w{border-color:var(--wa)}.row.d{border-color:var(--da)}.row.n{border-color:var(--bd)}
+.row .g{flex:1;min-width:0}.row small{color:var(--mu);font-size:13px}a.lk{text-decoration:none;color:inherit;display:block}
+.f{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.f label{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:2px;flex:1 1 120px}
+.dp{display:flex;gap:4px}.dp select{padding:8px 4px}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible,nav a:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+input[type=checkbox]{width:22px;height:22px}
+button{font:inherit;font-weight:700;background:var(--ac);color:var(--bg);border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+button.s{background:var(--acs);color:var(--ac)}button.x{background:none;color:var(--mu);padding:4px 8px;font-size:18px;line-height:1}
+.empty{color:var(--mu);padding:14px;border:1px dashed var(--bd);border-radius:10px;text-align:center}
+.pv{white-space:pre-wrap;font-size:13px;margin:8px 0}.sc{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mu);font-weight:500}
+@media print{nav,header button,button{display:none}}
+</style>
+</head>
+<body>
+<header><div><h1>Household Tracker</h1><div class="sub" id="today"></div></div><button class="s" id="cal" onclick="tg()" aria-label="Switch date system"></button></header>
+<nav id="nav" aria-label="Sections"></nav>
+<main id="view"></main>
+<script>
+const $=s=>document.querySelector(s);
+const BL="132321110102223222101011223321101011232321110012132321110102223222101011223321101011232321110012222322011002223222101011223321101011232321110012222322011011223222101011223321101011232321110012222322011011223222101011232321101011232321110102222322101011223222101011232321110011232321110102222322101011223222101011232321110012132321110102223222101011223231101011232321110012132321110102223222101011223321101011232321110012132322011002223222101011223321101011232321110012222322011011223222101011223321101011232321110012222322011011223222101011232321101011232321110012222322101011223222101011232321110011232321110102222322101011223222101011232321110011232321110102223222101011223231101011232321110012132321110102223222101011223321101011232321110012222322010102223222101011223321101011232321110012222322011002223222101011223321101011232321110012222322011011223222101011232321101011232321110012222322101011223222101011232321110011232321110102222322101011223222101011232321110011232321110102223222101011223222101011223221110111232312110111132321110111223222110111123312110111132321110111132321110111223321101011232321110012222322011002223222101011223321101011232321110012222322011011223222101011223321101011232321110012222322011011223222101011232321101011232321110102222322101011223222101011232321110011232321110102222322101011223222101011232321110011232321110102223222101011223231101011232321110012132321110102223222101011223321101011232321110012132322011002223222101011223321101011232321110012222322011011223222101011223321101011232321110012222322011011223222101011232321101011232321110012222322101011223222101011232321110011232321110102222322101011223222101011232321110011232321110102223222101011223231101011232321110012132321110102223222101011223321101011232321110012132321110102223222101011223321101011232321110012222322011002223222101011223321101011232321110012222322011011223222101011232321101011232321110012222322101011223222101011232321110011232321110102222322101011223222101011232321110011232321110102222322101011223222101011232321110012132321110102223222101011223231101011232321110012132321110102223222101011223321101011232321110012132322011002223222101011223321101011232321110012222322011011223222101011223321101011232321110012222322011011223222101011232321101011232321110012222322101011223222101011232321110011232321110102222322101011223222101011232321110011232321110102223222101011223231101011";
+const MN=['Baisakh','Jestha','Ashadh','Shrawan','Bhadra','Ashwin','Kartik','Mangsir','Poush','Magh','Falgun','Chaitra'];
+const B0=Date.UTC(1943,3,14),sum=a=>a.reduce((x,y)=>x+y,0);
+const bl=y=>[...BL.substr((y-2000)*12,12)].map(c=>29+ +c);
+function bs2ad(y,m,d){let n=0;for(let k=2000;k<y;k++)n+=sum(bl(k));n+=sum(bl(y).slice(0,m-1))+d-1;return new Date(B0+n*864e5).toISOString().slice(0,10)}
+function ad2bs(iso){let r=Math.round((Date.parse(iso)-B0)/864e5);if(!(r>=0))return null;for(let y=2000;y<2200;y++){const L=bl(y),n=sum(L);if(r<n){for(let m=0;m<12;m++){if(r<L[m])return[y,m+1,r+1];r-=L[m]}}r-=n}return null}
+const uid=()=>Date.now()*100+Math.floor(Math.random()*100);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const dd=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+const addD=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
+const rs=n=>'Rs '+Math.round(n).toLocaleString('en-IN');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when=n=>n<0?-n+' days overdue':n==0?'today':n==1?'tomorrow':'in '+n+' days';
+const fd=i=>{if(S.cal!='BS')return i;const b=ad2bs(i);return b?b[0]+' '+MN[b[1]-1]+' '+b[2]:i};
+const mkOf=i=>{if(S.cal!='BS')return i.slice(0,7);const b=ad2bs(i);return b?b[0]+'-'+String(b[1]).padStart(2,'0'):'?'};
+const cur=()=>mkOf(today()),bk=()=>{const b=ad2bs(today());return b[0]+'-'+b[1]};
+const perDef=()=>{const b=ad2bs(today());return b?MN[b[1]-1]+' '+b[0]:today().slice(0,7)};
+let S={cal:'BS',d:{},last:{},paid:{},del:[],bk:0},ED=null,T={},PV=null,RO=null,D=null;
+try{if(window.claude)claude.use('downloads').then(x=>D=x).catch(()=>{})}catch(e){}
+try{const r=localStorage.getItem('hh2');if(r)Object.assign(S,JSON.parse(r));else{const o=JSON.parse(localStorage.getItem('hh1')||'null');if(o){const t=Date.now();const w=a=>(a||[]).map(x=>({...x,u:t}));S.d={gas:w(o.gas),spend:w((o.exp||[]).map(x=>({...x}))),bills:w(o.bills),shop:w(o.shop),chore:w(o.tasks),meter:w((o.reads||[]).map(x=>{const m=(o.meters||[]).find(y=>y.id==x.m)||{};return{id:x.id,d:x.d,nm:m.name||'Meter',v:x.v,r:m.rate||0}}))}}}}catch(e){}
+const save=()=>{try{localStorage.setItem('hh2',JSON.stringify(S))}catch(e){}};
+const mo=(k,f)=>sum((S.d[k]||[]).filter(x=>mkOf(x.d)==cur()).map(f));
+const CATS=['Groceries','Vegetables','Fuel','Utilities','Repairs','Education','Health','Other'];
+const gasI=()=>{const g=[...S.d.gas].sort((a,b)=>a.d<b.d?-1:1);if(g.length<2)return null;const l=g[g.length-1],q=sum(g.map(x=>x.q))-l.q,sp=dd(g[0].d,l.d);if(q<=0||sp<=0)return null;const a=sp/q,nx=addD(l.d,Math.round(a*l.q));return{a,left:dd(today(),nx),c:sum(g.map(x=>x.c))/sum(g.map(x=>x.q))}};
+const tl=x=>dd(today(),addD(x.l,x.e));
+const bLeft=x=>{const b=ad2bs(today());return dd(today(),bs2ad(b[0],b[1],Math.min(x.day,bl(b[0])[b[1]-1])))};
+const cls=l=>l<0?'d':l<=7?'w':'';
+const M={
+gas:{n:'Gas',tt:'Gas refills',rp:1,f:[['d','date','Refill date'],['c','num','Total cost (Rs)'],['q','num','Cylinders',1]],
+ row:x=>[fd(x.d),x.q+' cylinder'+(x.q>1?'s':''),rs(x.c)],
+ s:()=>{const i=gasI();return i?[cls(i.left),'Gas refill '+when(i.left),'A cylinder lasts about '+Math.round(i.a)+' days; average '+rs(i.c)+' each']:['n','Gas','Log two refills for an estimate']}},
+meter:{n:'Meters',tt:'Submeter readings',f:[['d','date','Reading date'],['nm','text','Meter or tenant',,'onchange="mh()"'],['v','num','Reading','-'],['r','num','Rate per unit (Rs)']],
+ row:x=>{const u=T[x.id];return[esc(x.nm)+' · '+fd(x.d),'Reading '+x.v+(u==null?'':', used '+(+u.toFixed(2))),u==null?'':rs(u*x.r)]},
+ s:()=>['','Submeter bills '+rs(mo('meter',x=>(T[x.id]||0)*x.r))+' this month',new Set(S.d.meter.map(x=>x.nm)).size+' meters tracked']},
+water:{n:'Water',tt:'Water tanker',rp:1,f:[['d','date','Delivery date'],['q','num','Tankers',1],['c','num','Cost (Rs)'],['vn','text?','Vendor']],
+ row:x=>[fd(x.d),x.q+' tanker'+(x.q>1?'s':'')+(x.vn?' · '+esc(x.vn):''),rs(x.c)],
+ s:()=>{const a=[...S.d.water].sort((p,q)=>p.d<q.d?-1:1),n=a.length;return['','Water tankers '+mo('water',x=>x.q)+' this month ('+rs(mo('water',x=>x.c))+')',n>1?'One delivery about every '+Math.round(dd(a[0].d,a[n-1].d)/(n-1))+' days':'Log deliveries to see the usual gap']}},
+milk:{n:'Milk',tt:'Milk delivery',rp:1,f:[['d','date','Date'],['l','num','Litres',1],['r','num','Rate per litre (Rs)'],['vn','text?','Dairy or vendor']],
+ row:x=>[fd(x.d),x.l+' L'+(x.vn?' · '+esc(x.vn):''),rs(x.l*x.r)],
+ s:()=>['','Milk '+mo('milk',x=>x.l).toFixed(1)+' L this month ('+rs(mo('milk',x=>x.l*x.r))+')',S.d.milk.filter(x=>mkOf(x.d)==cur()).length+' days logged']},
+rent:{n:'Rent',tt:'Rent received',rp:1,f:[['d','date','Paid on'],['t','text','Tenant or property'],['p','per','Rent for'],['a','num','Amount (Rs)'],['m','sel','Mode',['Bank','Cash','eSewa','Cheque']]],
+ row:x=>[esc(x.t)+' · '+esc(x.p),fd(x.d)+' · '+x.m,rs(x.a)],
+ s:()=>{const l={};[...S.d.rent].sort((a,b)=>a.d<b.d?-1:1).forEach(x=>l[x.t]=x.p);return['','Rent received '+rs(mo('rent',x=>x.a))+' this month',Object.entries(l).slice(0,4).map(([t,p])=>esc(t)+': paid for '+esc(p)).join(' · ')||'No rent logged yet']}},
+bills:{n:'Bills',tt:'Bills',f:[['n','text','Bill'],['day','num','Due day of month',1],['a','num','Amount (Rs)']],
+ row:x=>{const p=S.paid[x.id+'_'+bk()],l=bLeft(x);return[esc(x.n),p?'Paid this month':'Due '+when(l)+' (day '+x.day+')',rs(x.a),p?'n':l<0?'d':l<=5?'w':'']},
+ x:x=>`<input type="checkbox" ${S.paid[x.id+'_'+bk()]?'checked':''} onclick="pay(${x.id})" aria-label="Paid">`,
+ s:()=>{const u=S.d.bills.filter(x=>!S.paid[x.id+'_'+bk()]);return[u.length?'w':'n','Bills',u.length?u.length+' unpaid, '+rs(sum(u.map(x=>x.a))):'All paid this month']}},
+spend:{n:'Spend',tt:'Spending',rp:1,f:[['d','date','Date'],['c','sel','Category',CATS],['a','num','Amount (Rs)'],['n','text?','Note']],
+ row:x=>[esc(x.c),fd(x.d)+(x.n?' · '+esc(x.n):''),rs(x.a)],
+ s:()=>{const b={};S.d.spend.filter(x=>mkOf(x.d)==cur()).forEach(x=>b[x.c]=(b[x.c]||0)+x.a);const t=Object.entries(b).sort((p,q)=>q[1]-p[1])[0];return['n','Spending '+rs(mo('spend',x=>x.a))+' this month',t?'Most on '+t[0]+': '+rs(t[1]):'Nothing logged this month']}},
+chore:{n:'Chores',tt:'Repeating chores',f:[['n','text','Chore'],['e','num','Every (days)',30],['l','date','Last done']],
+ row:x=>{const l=tl(x);return[esc(x.n),'Due '+when(l)+', every '+x.e+' days','',cls(l)]},
+ x:x=>`<button class="s" onclick="did(${x.id})">Done today</button>`,
+ s:()=>{const n=S.d.chore.filter(x=>tl(x)<=7);return[n.length?'w':'n','Chores',n.length?n.length+' due within a week: '+n.slice(0,3).map(x=>esc(x.n)).join(', '):'Nothing due soon']}},
+event:{n:'Events',tt:'Festivals and events',f:[['d','date','Date'],['n','text','Occasion (Dashain, Tihar, birthday)'],['y','sel','Repeats every BS year',['No','Yes']]],
+ row:x=>{const n=evN(x),l=dd(today(),n);return[esc(x.n),fd(n)+(x.y=='Yes'?' · yearly':''),l<0?-l+' days ago':when(l),l>=0&&l<=14?'w':'n']},
+ s:()=>{const u=S.d.event.map(x=>[x,dd(today(),evN(x))]).filter(a=>a[1]>=0).sort((a,b)=>a[1]-b[1])[0];return u?['','Next: '+esc(u[0].n)+' '+when(u[1]),fd(addD(today(),u[1]))]:['n','Events','Add festivals and dates to plan around. Lunar festivals move each year, so add each year\u2019s date.']}},
+shop:{n:'Shop',tt:'Shopping list',init:{done:false},f:[['t','text','Item']],
+ row:x=>[x.done?'<s>'+esc(x.t)+'</s>':esc(x.t),'','','n'],
+ x:x=>`<input type="checkbox" ${x.done?'checked':''} onclick="tick(${x.id})" aria-label="Got it">`,
+ s:()=>{const n=S.d.shop.filter(x=>!x.done).length;return['n','Shopping list',n+' item'+(n==1?'':'s')+' to buy']}}
+};
+for(const k in M)S.d[k]=S.d[k]||[];
+function pre(){T={};const a=[...S.d.meter].sort((x,y)=>(x.nm+x.d)<(y.nm+y.d)?-1:1);a.forEach((x,i)=>{const p=a[i-1];if(p&&p.nm==x.nm)T[x.id]=x.v-p.v})}
+/* dates */
+function dateIn(id,iso){if(S.cal!='BS')return`<input type="date" id="${id}" value="${iso}">`;const b=ad2bs(iso)||[2083,1,1],o=(a,s)=>a.map(([v,t])=>`<option value="${v}"${v==s?' selected':''}>${t}</option>`).join(''),ys=[];for(let y=Math.max(2000,b[0]-10);y<=Math.min(2199,b[0]+5);y++)ys.push([y,y]);
+return`<span class="dp" id="${id}" data-v="${iso}"><select aria-label="Year" onchange="dp('${id}')">${o(ys,b[0])}</select><select aria-label="Month" onchange="dp('${id}')">${o(MN.map((n,i)=>[i+1,n]),b[1])}</select><select aria-label="Day" onchange="dp('${id}')">${o(bl(b[0])[b[1]-1]>0?Array.from({length:bl(b[0])[b[1]-1]},(_,i)=>[i+1,i+1]):[],b[2])}</select></span>`}
+function dp(id){const e=$('#'+id),s=e.children,y=+s[0].value,m=+s[1].value,n=bl(y)[m-1],d=Math.min(+s[2].value,n);s[2].innerHTML=Array.from({length:n},(_,i)=>`<option${i+1==d?' selected':''}>${i+1}</option>`).join('');e.dataset.v=bs2ad(y,m,d)}
+const gv=id=>{const e=$('#'+id);return e.tagName=='SPAN'?e.dataset.v:e.value.trim()};
+function tg(){S.cal=S.cal=='BS'?'AD':'BS';save();draw()}
+/* crud */
+function form(k){const m=M[k],ex=ED&&ED.k==k?S.d[k].find(x=>x.id==ED.id):null,L=S.last[k]||{};
+const h=m.f.map(([f,t,l,x,a])=>{const o=t.endsWith('?'),b=t.replace('?',''),id='f_'+f;let v=ex?ex[f]:b=='date'?today():b=='per'?perDef():x==='-'?'':L[f]!=null?L[f]:b=='sel'?x[0]:x??'',i;
+if(b=='date')i=dateIn(id,v);else if(b=='sel')i=`<select id="${id}">${x.map(c=>`<option${c==v?' selected':''}>${c}</option>`).join('')}</select>`;
+else i=`<input id="${id}" ${b=='num'?'type="number" inputmode="decimal" step="any"':`type="text" list="dl_${k}_${f}"`} ${a||''} value="${esc(v)}">`+(b=='num'?'':`<datalist id="dl_${k}_${f}">${[...new Set(S.d[k].map(y=>y[f]).filter(Boolean))].slice(-30).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`);
+return`<label>${l}${o?' (optional)':''}${i}</label>`}).join('');
+return`<div class="box"><div class="f">${h}<button onclick="sv('${k}')">${ex?'Update':'Save'}</button>${ex?'<button class="s" onclick="ED=null;draw()">Cancel</button>':m.rp&&S.d[k].length?`<button class="s" onclick="rp('${k}')">Repeat last</button>`:''}</div><div class="mu" id="hint"></div></div>`}
+function sv(k){const r={};for(const[f,t]of M[k].f){const v=gv('f_'+f);if(v===''&&!t.endsWith('?'))return $('#hint').textContent='Fill in every field except the optional ones.';r[f]=t=='num'?+v:v}
+const L={...r};delete L.d;delete L.l;S.last[k]=L;
+if(ED&&ED.k==k){Object.assign(S.d[k].find(x=>x.id==ED.id),r,{u:Date.now()});ED=null}else S.d[k].push({id:uid(),u:Date.now(),...(M[k].init||{}),...r});save();draw()}
+function rp(k){const l=[...S.d[k]].sort((a,b)=>b.d<a.d?-1:1)[0];S.d[k].push({...l,id:uid(),u:Date.now(),d:today(),...(k=='rent'?{p:perDef()}:{})});save();draw()}
+const ed=(k,id)=>{ED={k,id};draw();scrollTo(0,0)};
+function del(k,id){S.d[k]=S.d[k].filter(x=>x.id!==id);S.del.push({k,id,u:Date.now()});if(ED&&ED.id==id)ED=null;save();draw()}
+const upd=(k,id,f)=>{const x=S.d[k].find(y=>y.id==id);f(x);x.u=Date.now();save();draw()};
+const pay=id=>{const k=id+'_'+bk();S.paid[k]=!S.paid[k];save();draw()};
+const did=id=>upd('chore',id,x=>x.l=today()),tick=id=>upd('shop',id,x=>x.done=!x.done);
+function mh(){const n=gv('f_nm'),p=[...S.d.meter].filter(x=>x.nm==n).sort((a,b)=>a.d<b.d?1:-1)[0];if(p){$('#f_r').value=p.r;$('#hint').textContent='Previous reading '+p.v+' on '+fd(p.d)}}
+function list(k){const m=M[k],a=[...S.d[k]].sort((x,y)=>(y.d||'').localeCompare(x.d||'')||(y.u||0)-(x.u||0));
+return a.length?a.map(x=>{const[t,s,r,c]=m.row(x);return`<div class="row ${c??'n'}">${m.x?m.x(x):''}<div class="g"><b>${t}</b>${s?'<br><small>'+s+'</small>':''}</div><b>${r||''}</b><button class="x" aria-label="Edit" onclick="ed('${k}',${x.id})">✎</button><button class="x" aria-label="Delete" onclick="del('${k}',${x.id})">×</button></div>`}).join(''):'<div class="empty">Nothing here yet. Add the first entry above.</div>'}
+const R=(r,l)=>`<${l?`a href="#${l}" class="lk"`:'div'}><div class="row ${r[0]}"><div class="g"><b>${r[1]}</b><br><small>${r[2]}</small></div></div></${l?'a':'div'}>`;
+/* backup */
+const iso=()=>today();
+const cnt=o=>Object.entries(o.d||{}).map(([k,a])=>M[k].tt+': '+a.length).join(', ')||'none';
+const ln=(g,k,x)=>g+' '+M[k].tt+': '+M[k].row(x)[0]+(M[k].row(x)[2]?' · '+M[k].row(x)[2]:'');
+function showPV(o,name,lines,note){PV={o,name};const j=JSON.stringify(o);$('#pv').innerHTML=`<div class="box"><b>${note}</b><div class="pv">${lines.slice(0,12).map(esc).join('\n')}${lines.length>12?'\n… and '+(lines.length-12)+' more':''}</div>${o.type=='xlsx'?'':`<textarea readonly rows="3" onfocus="this.select()">${esc(j)}</textarea>`}<div class="f" style="margin-top:8px"><button onclick="dlPV()">Save file</button></div><div class="mu" id="bm"></div></div>`}
+function bkFull(){const o={app:'hh',type:'full',at:Date.now(),d:S.d,paid:S.paid,last:S.last};showPV(o,'hh-full-'+iso()+'.json',Object.entries(S.d).map(([k,a])=>M[k].tt+': '+a.length),'Full backup: '+sum(Object.values(S.d).map(a=>a.length))+' records')}
+function bkInc(){const b=S.bk,d={};let n=0;for(const k in M){const c=S.d[k].filter(x=>(x.u||0)>b);if(c.length){d[k]=c;n+=c.length}}const dl=S.del.filter(x=>x.u>b),o={app:'hh',type:'inc',since:b,at:Date.now(),d,del:dl,paid:S.paid,last:S.last};
+if(!n&&!dl.length)return $('#pv').innerHTML='<div class="empty">Nothing has changed since the last backup.</div>';
+const ls=[];for(const k in d)d[k].forEach(x=>ls.push(ln('+',k,x)));dl.forEach(x=>ls.push('− '+M[x.k].tt+': removed entry'));showPV(o,'hh-incremental-'+iso()+'.json',ls,'Incremental backup: '+n+' new or changed, '+dl.length+' removed since '+(b?new Date(b).toDateString():'the start'))}
+function bkXls(){if(!window.XLSX)return $('#pv').innerHTML='<div class="empty">The Excel library did not load. Check your connection and reload.</div>';const wb=XLSX.utils.book_new(),ls=[];
+for(const k in M){const ks=M[k].f.map(f=>f[0]),a=S.d[k].map(x=>{const r={id:x.id,u:x.u||0};ks.forEach(f=>r[f]=x[f]??'');if(k=='shop')r.done=x.done?1:0;if(x.d)r.bs_date=fd0(x.d);return r});XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(a),k);ls.push(M[k].tt+': '+a.length+' rows')}
+const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});PV={o:{type:'xlsx'},name:'hh-'+iso()+'.xlsx',buf};$('#pv').innerHTML=`<div class="box"><b>Excel workbook, one sheet per section</b><div class="pv">${ls.join('\n')}</div><button onclick="dlPV()">Save file</button><div class="mu" id="bm"></div></div>`}
+const fd0=i=>{const b=ad2bs(i);return b?b[0]+'-'+String(b[1]).padStart(2,'0')+'-'+String(b[2]).padStart(2,'0'):''};
+async function dlPV(){const m=$('#bm');if(!D)return m.textContent='Saving files is not available in this view. Copy the text from the box instead.';
+try{await D.save({filename:PV.name,data:PV.buf||JSON.stringify(PV.o)});m.textContent='Saved.';if(PV.o.type!='xlsx'){S.bk=Date.now();save()}}catch(e){m.textContent=e&&e.code=='declined'?'Save cancelled.':'Could not save ('+(e&&e.code||'error')+').'}}
+function rfile(f){if(!f)return;const r=new FileReader();if(/\.xlsx$/i.test(f.name)){r.onload=()=>{try{const wb=XLSX.read(r.result,{type:'array'}),o={app:'hh',type:'xlsx',d:{},del:[]};for(const k in M)if(wb.Sheets[k])o.d[k]=XLSX.utils.sheet_to_json(wb.Sheets[k]).filter(r=>r.id).map(r=>{const x={id:+r.id,u:+r.u||0};M[k].f.forEach(([f,t])=>{if(r[f]!=null&&r[f]!=='')x[f]=t.startsWith('num')?+r[f]:String(r[f])});if(k=='shop')x.done=!!+r.done;return x});rpv(o)}catch(e){rbad()}};r.readAsArrayBuffer(f)}else{r.onload=()=>ptxt(r.result);r.readAsText(f)}}
+const rbad=()=>$('#rv').innerHTML='<div class="empty">That does not look like a backup from this app.</div>';
+function ptxt(t){try{const o=JSON.parse(t);if(o.app!='hh')throw 0;rpv(o)}catch(e){rbad()}}
+function plan(o){const p={add:[],upd:[],del:[],rep:o.type=='full'};for(const k in o.d||{})if(M[k])for(const x of o.d[k]){const c=S.d[k].find(y=>y.id==x.id);if(p.rep||!c)p.add.push([k,x]);else if((x.u||0)>(c.u||0))p.upd.push([k,x])}
+if(!p.rep)for(const t of o.del||[]){const c=(S.d[t.k]||[]).find(y=>y.id==t.id);if(c&&t.u>=(c.u||0))p.del.push([t.k,c])}return p}
+function rpv(o){RO=o;const p=plan(o),ls=[...p.add.map(([k,x])=>ln('+',k,x)),...p.upd.map(([k,x])=>ln('~',k,x)),...p.del.map(([k,x])=>ln('−',k,x))];
+$('#rv').innerHTML=`<div class="box"><b>${p.rep?'This replaces all current data ('+sum(Object.values(S.d).map(a=>a.length))+' records) with the backup ('+p.add.length+' records)':p.add.length+' to add, '+p.upd.length+' to update, '+p.del.length+' to remove'}</b><div class="pv">${ls.length?ls.slice(0,12).map(esc).join('\n')+(ls.length>12?'\n… and '+(ls.length-12)+' more':''):'Nothing new in this file.'}</div><button onclick="applyR()">Apply restore</button></div>`}
+function applyR(){const o=RO,p=plan(o);if(p.rep){for(const k in M)S.d[k]=[];S.paid=o.paid||{};S.last=o.last||{};S.del=[]}else if(o.paid)Object.assign(S.paid,o.paid);
+p.add.forEach(([k,x])=>S.d[k].push(x));p.upd.forEach(([k,x])=>Object.assign(S.d[k].find(y=>y.id==x.id),x));p.del.forEach(([k,c])=>{S.d[k]=S.d[k].filter(y=>y.id!==c.id);S.del.push({k,id:c.id,u:Date.now()})});save();RO=null;draw();$('#view').insertAdjacentHTML('afterbegin','<div class="box">Restore applied.</div>')}
+function vBackup(){return`<div class="mu">${sum(Object.values(S.d).map(a=>a.length))} records. Last backup: ${S.bk?new Date(S.bk).toDateString():'never'}. Incremental backups only include entries added, edited or removed since then.</div>
+<h2>Back up</h2><div class="f"><button onclick="bkInc()">Incremental</button><button class="s" onclick="bkFull()">Full (JSON)</button><button class="s" onclick="bkXls()">Excel</button></div><div id="pv"></div>
+<h2>Restore</h2><div class="box"><label class="mu">Choose a JSON or Excel backup<input type="file" accept=".json,.xlsx" onchange="rfile(this.files[0])"></label><div class="mu" style="margin:8px 0">or paste backup text</div><textarea id="rt" rows="3"></textarea><div style="margin-top:8px"><button class="s" onclick="ptxt($('#rt').value)">Preview pasted text</button></div></div><div id="rv"></div>`}
+/* insights */
+function evN(x){if(x.y!='Yes')return x.d;const b=ad2bs(x.d),c=ad2bs(today()),f=y=>bs2ad(y,b[1],Math.min(b[2],bl(y)[b[1]-1]));let n=f(c[0]);if(n<today())n=f(c[0]+1);return n}
+const ml=k=>S.cal=='BS'?MN[+k.slice(5)-1]+' '+k.slice(0,4):k,ms2=k=>S.cal=='BS'?MN[+k.slice(5)-1].slice(0,3):k.slice(2);
+const pm=k=>{const[y,m]=k.split('-').map(Number);return m==1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0')};
+const monthList=()=>{const s=new Set([cur()]);for(const k in S.d)if(k!='event')S.d[k].forEach(x=>x.d&&s.add(mkOf(x.d)));return[...s].filter(k=>k!='?').sort().reverse()};
+const sm=(k,m,f)=>sum(S.d[k].filter(x=>mkOf(x.d)==m).map(f));
+const figs=m=>({gas:sm('gas',m,x=>x.c),water:sm('water',m,x=>x.c),milk:sm('milk',m,x=>x.l*x.r),spend:sm('spend',m,x=>x.a),meter:sm('meter',m,x=>(T[x.id]||0)*x.r),rent:sm('rent',m,x=>x.a)});
+const bars=(l,v)=>{const mx=Math.max(...v,1),w=300/v.length;return`<svg viewBox="0 0 300 120" width="100%" role="img" aria-label="Bar chart">`+v.map((y,i)=>{const h=y/mx*72;return`<rect x="${i*w+8}" y="${94-h}" width="${w-16}" height="${h}" rx="3" fill="var(--ac)"/><text x="${i*w+w/2}" y="${89-h}" font-size="9" text-anchor="middle" fill="var(--tx)">${Math.round(y)}</text><text x="${i*w+w/2}" y="110" font-size="8" text-anchor="middle" fill="var(--mu)">${esc(l[i])}</text>`}).join('')+'</svg>'};
+function trend(){return[...new Set(S.d.meter.map(x=>x.nm))].map(n=>{const b={};S.d.meter.filter(x=>x.nm==n&&T[x.id]!=null).forEach(x=>b[mkOf(x.d)]=(b[mkOf(x.d)]||0)+T[x.id]);const ks=Object.keys(b).sort().slice(-6);if(ks.length<2)return'';const v=ks.map(k=>b[k]),l=v[v.length-1],p=v.slice(0,-1),a=sum(p)/p.length;return`<h2>${esc(n)}: units per month</h2>`+(a>0&&l>a*1.5?`<div class="row d"><div class="g">Latest month is ${Math.round((l/a-1)*100)}% above this meter\u2019s usual use. Check for a leak or a faulty meter.</div></div>`:'')+bars(ks.map(ms2),v)}).join('')}
+function alerts(){const a=[],i=gasI();if(i&&i.left<=7)a.push([i.left<0?'d':'w','Gas refill '+when(i.left),'gas']);
+S.d.bills.filter(x=>!S.paid[x.id+'_'+bk()]&&bLeft(x)<=5).forEach(x=>a.push([bLeft(x)<0?'d':'w',esc(x.n)+' bill due '+when(bLeft(x)),'bills']));
+S.d.chore.filter(x=>tl(x)<=3).forEach(x=>a.push([tl(x)<0?'d':'w',esc(x.n)+': '+when(tl(x)),'chore']));
+[...new Set(S.d.meter.map(x=>x.nm))].filter(n=>!S.d.meter.some(x=>x.nm==n&&mkOf(x.d)==cur())).forEach(n=>a.push(['w','No reading yet this month for '+esc(n),'meter']));
+[...new Set(S.d.rent.map(x=>x.t))].filter(t=>!S.d.rent.some(x=>x.t==t&&mkOf(x.d)==cur())).forEach(t=>a.push(['w','Rent not received yet from '+esc(t),'rent']));
+S.d.event.forEach(x=>{const n=evN(x),l=dd(today(),n);if(l>=0&&l<=14)a.push(['',esc(x.n)+' '+when(l)+' ('+fd(n)+')','event'])});
+S.d.meter.forEach(()=>0);return a.sort((x,y)=>(y[0]=='d')-(x[0]=='d'))}
+function vHome(){const a=alerts();return'<h2 style="margin-top:4px">Needs attention</h2>'+(a.length?a.map(([c,t,l])=>R([c,t,'Tap to open'],l)).join(''):'<div class="empty">Nothing needs attention right now.</div>')+'<h2>Overview</h2>'+Object.keys(M).map(k=>R(M[k].s(),k)).join('')}
+let RM='',SM={t:'',m:''};
+function vReport(){const ms=monthList(),m=ms.includes(RM)?RM:cur(),p=pm(m),a=figs(m),b=figs(p),ex=o=>o.gas+o.water+o.milk+o.spend,ch=(x,y)=>y?(x>=y?'+':'\u2212')+Math.abs(Math.round((x-y)/y*100))+'%':'\u2013',rw=(n,x,y)=>`<tr><td>${n}</td><td>${rs(x)}</td><td>${rs(y)}</td><td>${ch(x,y)}</td></tr>`,ks=[],cat={};let q=m;for(let i=0;i<6;i++){ks.unshift(q);q=pm(q)}
+S.d.spend.filter(x=>mkOf(x.d)==m).forEach(x=>cat[x.c]=(cat[x.c]||0)+x.a);
+return`<div class="box"><div class="f"><label>Month<select onchange="RM=this.value;draw()">${ms.map(k=>`<option value="${k}"${k==m?' selected':''}>${ml(k)}</option>`).join('')}</select></label></div></div><h2>${ml(m)} compared with ${ml(p)}</h2><div class="sc"><table><tr><th></th><th>${ml(m)}</th><th>${ml(p)}</th><th>Change</th></tr>${rw('Gas',a.gas,b.gas)}${rw('Water tankers',a.water,b.water)}${rw('Milk',a.milk,b.milk)}${rw('Household spending',a.spend,b.spend)}${rw('<b>Total expenses</b>',ex(a),ex(b))}${rw('Rent received',a.rent,b.rent)}${rw('Submeter charges billed',a.meter,b.meter)}${rw('<b>Rent received minus expenses</b>',a.rent-ex(a),b.rent-ex(b))}</table></div><h2>Total expenses, last 6 months</h2>${bars(ks.map(ms2),ks.map(k=>ex(figs(k))))}<h2>Spending by category</h2>${Object.entries(cat).sort((x,y)=>y[1]-x[1]).map(([c,n])=>`<div class="row n"><div class="g">${esc(c)}</div><b>${rs(n)}</b></div>`).join('')||'<div class="empty">No spending logged this month.</div>'}<div class="mu">To save a PDF, use Export \u2192 PDF on this artifact page.</div>`}
+function vStmt(){const ts=[...new Set([...S.d.meter.map(x=>x.nm),...S.d.rent.map(x=>x.t)])],ms=monthList();if(!ts.length)return'<div class="empty">Add meter readings or rent entries first. Tenants are taken from those names.</div>';if(!ts.includes(SM.t))SM.t=ts[0];if(!SM.m)SM.m=cur();
+const L=(S.stm||{})[SM.t]||{},lr=[...S.d.rent].filter(x=>x.t==SM.t).sort((a,b)=>b.d<a.d?-1:1)[0];
+return`<div class="box"><div class="f"><label>Tenant<select onchange="SM.t=this.value;draw()">${ts.map(t=>`<option${t==SM.t?' selected':''}>${esc(t)}</option>`).join('')}</select></label><label>Month<select onchange="SM.m=this.value;draw()">${ms.map(m=>`<option value="${m}"${m==SM.m?' selected':''}>${ml(m)}</option>`).join('')}</select></label></div><div class="f" style="margin-top:8px"><label>Rent (Rs)<input id="s_r" type="number" value="${L.r??(lr?lr.a:0)}" oninput="stc()"></label><label>Water share (Rs)<input id="s_w" type="number" value="${L.w??0}" oninput="stc()"></label><label>Other charges (Rs)<input id="s_o" type="number" value="${L.o??0}" oninput="stc()"></label></div></div><div id="stout"></div>`}
+function stc(){const t=SM.t,m=SM.m,r=+$('#s_r').value||0,w=+$('#s_w').value||0,o=+$('#s_o').value||0;(S.stm=S.stm||{})[t]={r,w,o};save();
+const me=S.d.meter.filter(x=>x.nm==t&&mkOf(x.d)==m).sort((a,b)=>a.d<b.d?-1:1),un=sum(me.map(x=>T[x.id]||0)),ea=sum(me.map(x=>(T[x.id]||0)*x.r)),ls=me[me.length-1],pd=sum(S.d.rent.filter(x=>x.t==t&&mkOf(x.d)==m).map(x=>x.a)),tot=r+ea+w+o;
+const tx=['Statement for '+t+', '+ml(m),'Rent: '+rs(r),'Electricity: '+(+un.toFixed(2))+' units x '+(ls?ls.r:0)+' = '+rs(ea)+(ls?' (latest reading '+ls.v+')':''),'Water share: '+rs(w),'Other charges: '+rs(o),'Total: '+rs(tot),'Paid so far: '+rs(pd),'Balance due: '+rs(tot-pd)].join('\n');
+$('#stout').innerHTML='<div class="box"><textarea readonly rows="9" onfocus="this.select()">'+esc(tx)+'</textarea><div class="mu">Tap the box to select the text, then copy it into a message. For a PDF, use Export \u2192 PDF on this artifact page.</div></div>'}
+/* views */
+let tab=location.hash.slice(1)||'home';
+function draw(){if(tab!='home'&&tab!='backup'&&tab!='report'&&tab!='stmt'&&!M[tab])tab='home';pre();
+$('#nav').innerHTML=[['home','Home'],...Object.keys(M).map(k=>[k,M[k].n]),['report','Report'],['stmt','Statement'],['backup','Backup']].map(([k,l])=>`<a href="#${k}" class="${k==tab?'on':''}">${l}</a>`).join('');
+$('#cal').textContent=S.cal=='BS'?'BS · switch to AD':'AD · switch to BS';$('#today').textContent=fd(today())+(S.cal=='BS'?' BS':'');
+$('#view').innerHTML=tab=='home'?vHome():tab=='backup'?vBackup():tab=='report'?vReport():tab=='stmt'?vStmt():R(M[tab].s())+form(tab)+(tab=='shop'&&S.d.shop.some(x=>x.done)?'<button class="s" style="margin-bottom:8px" onclick="S.d.shop.filter(x=>x.done).forEach(x=>del(\'shop\',x.id))">Clear ticked items</button>':'')+list(tab)+(tab=='meter'?trend():'');if(tab=='stmt'&&$('#s_r'))stc()}
+addEventListener('hashchange',()=>{tab=location.hash.slice(1)||'home';ED=null;draw();scrollTo(0,0)});
+draw();
+</script>
+</body>
+</html>
