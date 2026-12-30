@@ -89,23 +89,30 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ steps.keystore.outputs.alias }}
           ANDROID_KEY_PASSWORD: ${{ steps.keystore.outputs.keypass }}
         run: |
-          set -o pipefail
-          set -e
           cd android
           ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log
+          exit ${PIPESTATUS[0]}
         shell: bash
 
       - name: Surface build errors as annotations
         if: failure()
         run: |
-          echo "::error::APK build failed. Gradle 'What went wrong' section:"
-          awk '/What went wrong/{f=1} f{print} /BUILD FAILED|BUILD SUCCESSFUL/{if(f)exit}' /tmp/gradle-build.log | tail -60 | while IFS= read -r line; do
-            echo "::error::$line"
-          done
-          echo "::error::FAILURE lines:"
-          grep -nE "FAILURE:|Caused by:|error:|Could not|Unresolved" /tmp/gradle-build.log | tail -30 | while IFS= read -r line; do
-            echo "::error::$line"
-          done
+          if [ -f /tmp/gradle-build.log ]; then
+            echo "::error::=== Gradle 'What went wrong' section ==="
+            awk '/What went wrong/{f=1} f{print} /BUILD SUCCESSFUL|BUILD FAILED/{if(f)exit}' /tmp/gradle-build.log | head -80 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            echo "::error::=== Resolution/cause lines ==="
+            grep -nE "Could not resolve|Could not find|Could not GET|Could not download|Caused by:|FAILURE:|Execution failed|error:" /tmp/gradle-build.log | head -50 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            echo "::error::=== Last 25 lines ==="
+            tail -25 /tmp/gradle-build.log | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          else
+            echo "::error::No build log found at /tmp/gradle-build.log"
+          fi
         shell: bash
 
       - name: List generated APK
