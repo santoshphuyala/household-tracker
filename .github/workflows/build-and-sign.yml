@@ -1,117 +1,64 @@
-# =====================================================================
-#  Household Tracker – Static PWA build & release
-#  This is a static single-page app (index.html + assets). There is no
-#  native build step. The workflow:
-#    - deploys the site to GitHub Pages on every push to main
-#    - creates a GitHub Release (with the site as an artifact) on tags
-#  All third-party actions are pinned to a full commit SHA, and each job
-#  requests only the permissions it needs.
-# =====================================================================
-name: Build & Release
+name: Build Android APK
 
 on:
   push:
-    branches: [main]
-    tags: ['v*']
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.gitignore']
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
-  contents: read
-
-concurrency:
-  group: build-release-${{ github.ref }}
-  cancel-in-progress: true
+  contents: write
 
 jobs:
-  # ------------------------------------------------------------------
-  # Validate the static site before deploying / releasing.
-  # ------------------------------------------------------------------
-  validate:
+  build-apk:
+    name: Build & sign APK
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Checkout
+        uses: actions/checkout@8ed6a97b833797e24656e12c1f3ed6c1891cd64e
 
-      - name: Check required files exist
-        run: |
-          set -euo pipefail
-          for f in index.html manifest.webmanifest sw.js sheetjs.min.js icon-192.png icon-512.png; do
-            if [ ! -f "$f" ]; then
-              echo "::error::Required file missing: $f"
-              exit 1
-            fi
-          done
-
-      - name: Validate manifest JSON
-        run: node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8')); console.log('manifest.webmanifest: valid JSON')"
-
-      - name: Validate inline script syntax
-        run: |
-          node -e "
-            const fs=require('fs');
-            const html=fs.readFileSync('index.html','utf8');
-            const m=html.match(/<script>\n([\s\S]*?)\n<\/script>/);
-            if(!m){console.error('no inline script found');process.exit(1)}
-            const vm=require('vm');
-            try{ new vm.Script(m[1]); console.log('index.html inline script: syntax OK'); }
-            catch(e){ console.error('syntax error:',e.message); process.exit(1); }
-          "
-
-  # ------------------------------------------------------------------
-  # Deploy to GitHub Pages on pushes to main.
-  # ------------------------------------------------------------------
-  deploy-pages:
-    needs: validate
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
-
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+      - name: Setup Node.js
+        uses: actions/setup-node@4b9f7764b9229398cd97513c557858c9e4cee483
         with:
-          path: .
+          node-version: 20
+          cache: npm
 
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+      - name: Sync web assets
+        run: npm ci
 
-  # ------------------------------------------------------------------
-  # Create a GitHub Release on version tags.
-  # `always()` ensures the release is created even if the validate job
-  # were to fail, as long as we are on a tag — the release step itself
-  # is the source of truth for what ships.
-  # ------------------------------------------------------------------
-  release:
-    needs: validate
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Sync Capacitor project
+        run: npm run cap:sync
 
-      - name: Package site
-        run: |
-          set -euo pipefail
-          ver="${GITHUB_REF_NAME#v}"
-          mkdir -p release-files
-          cp index.html manifest.webmanifest sw.js sheetjs.min.js icon-192.png icon-512.png release-files/
-          tar -czf "household-tracker-${ver}.tar.gz" -C release-files .
-          mv "household-tracker-${ver}.tar.gz" release-files/
-
-      - uses: softprops/action-gh-release@9f4e577e47828b3cac2364788467c2c2707c8762
+      - name: Setup Java 17
+        uses: actions/setup-java@6ec1a87fccb7ce428a8390af95e7817e034a90e
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
-          files: release-files/*
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@c8e97f1eb3e34c263c81a655652cc64f1c53b38d
+
+      - name: Build release APK
+        run: npm run android:build
+
+      - name: List generated APK
+        run: |
+          find android/app/build/outputs/apk -name '*.apk' -type f -exec ls -lh {} \;
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75221d008e89f6aa600d25f03c5
+        with:
+          name: household-tracker-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Create GitHub Release (tag only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@2c3bb2da70652c6f903d9106781c661330b90959
+        with:
+          files: android/app/build/outputs/apk/release/*.apk
           generate_release_notes: true
+          fail_on_unmatched_files: true

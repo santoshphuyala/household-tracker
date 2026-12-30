@@ -1,0 +1,19 @@
+{
+  "name": "household-tracker",
+  "version": "1.0.0",
+  "description": "Household expense and supply tracker with BS calendar, as a PWA and Android app.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/logic.test.cjs",
+    "web:sync": "node scripts/copy-web.mjs",
+    "cap:sync": "npm run web:sync && cap sync android",
+    "android:build": "npm run web:sync && cap sync android && cd android && ./gradlew assembleRelease --no-daemon"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/local-notifications": "^6.1.2"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "appId": "com.santosh.householdtracker",
+  "appName": "Household Tracker",
+  "webDir": "www",
+  "backgroundColor": "#0f1b1d",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#176f59",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "LocalNotifications": {
+      "androidDuration": 60,
+      "androidExactAlarms": false
+    }
+  },
+  "android": {
+    "backgroundColor": "#0f1b1d",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
