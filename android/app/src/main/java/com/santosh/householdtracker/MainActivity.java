@@ -39,8 +39,10 @@ public class MainActivity extends BridgeActivity {
                 NotificationManager.IMPORTANCE_HIGH
             );
             channel.setDescription(CHANNEL_DESC);
-            // VISIBILITY_PUBLIC => notifications for this channel show on the lockscreen.
-            channel.setLockscreenVisibility(NotificationChannel.VISIBILITY_PUBLIC);
+            // VISIBILITY_PUBLIC (= 1): notifications for this channel are shown on the
+            // lockscreen. Using the raw value avoids referencing the NotificationChannel
+            // visibility constant, which is not resolvable at compile time on all SDK levels.
+            channel.setLockscreenVisibility(1);
             channel.setShowBadge(true);
             channel.enableVibration(true);
             channel.setVibrationPattern(new long[]{0, 200, 100, 200});
