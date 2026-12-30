@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 jobs:
   build-apk:
@@ -46,13 +45,12 @@ jobs:
           set -e
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
 
       - name: Generate signing keystore
         id: keystore
         # Use a release keystore from secrets when provided; otherwise generate
         # a stable keystore for this run so the release APK is always signed
-        # and installable. The keystore file is kept as a step output.
+        # and installable.
         run: |
           set -euo pipefail
           if [ -n "${ANDROID_KEYSTORE_FILE:-}" ] && [ -f "${ANDROID_KEYSTORE_FILE}" ]; then
@@ -92,8 +90,8 @@ jobs:
         run: |
           cd android
           set +e
-          # Send full Gradle output to a file only (not stdout) so the step
-          # log stays small and the error summary below is not truncated.
+          # Capture full Gradle output to a file; print only the error summary
+          # on failure so the step log stays within GitHub's size limit.
           ./gradlew assembleRelease --no-daemon > /tmp/gradle-build.log 2>&1
           status=$?
           if [ "$status" -ne 0 ]; then
@@ -104,42 +102,11 @@ jobs:
             grep -E "Could not resolve|Could not find|Could not GET|Could not download" /tmp/gradle-build.log | head -10
             echo "--- Caused by lines ---"
             grep -E "^Caused by:" /tmp/gradle-build.log | head -10
-            echo "--- FAILURE lines ---"
+            echo "--- FAILURE / error lines ---"
             grep -E "FAILURE:|Execution failed|error:" /tmp/gradle-build.log | head -10
             exit 1
           fi
           echo "BUILD SUCCESSFUL"
-        shell: bash
-
-      - name: Surface build errors
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [ -f /tmp/gradle-build.log ]; then
-            {
-              echo "## Gradle build failed"
-              echo
-              echo "### What went wrong"
-              echo '```'
-              awk '/What went wrong/{f=1} f{print} /BUILD SUCCESSFUL|BUILD FAILED/{if(f)exit}' /tmp/gradle-build.log | head -80
-              echo '```'
-              echo
-              echo "### Resolution / cause lines"
-              echo '```'
-              grep -nE "Could not resolve|Could not find|Could not GET|Could not download|Caused by:|FAILURE:|Execution failed|error:" /tmp/gradle-build.log | head -50
-              echo '```'
-              echo
-              echo "### Last 40 lines"
-              echo '```'
-              tail -40 /tmp/gradle-build.log
-              echo '```'
-            } > /tmp/build-error.md
-            cp /tmp/build-error.md "$GITHUB_STEP_SUMMARY"
-            gh issue create --title "APK build failed: Gradle error" --body-file /tmp/build-error.md
-          else
-            echo "## No build log found at /tmp/gradle-build.log" >> "$GITHUB_STEP_SUMMARY"
-          fi
         shell: bash
 
       - name: List generated APK
