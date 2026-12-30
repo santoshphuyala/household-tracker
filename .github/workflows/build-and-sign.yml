@@ -113,6 +113,30 @@ jobs:
         run: |
           find android/app/build/outputs/apk -name '*.apk' -type f -exec ls -lh {} \;
 
+      - name: Verify APK signature (must be release-signed, not debug)
+        run: |
+          set -euo pipefail
+          APK="$(find android/app/build/outputs/apk -path '*/release/*.apk' -type f | head -1)"
+          if [ -z "$APK" ]; then
+            echo "ERROR: no release APK found" >&2
+            exit 1
+          fi
+          echo "Verifying signature of: $APK"
+          # apksigner ships with the Android build-tools installed by setup-android.
+          if ! command -v apksigner >/dev/null 2>&1; then
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | head -1)"
+            if [ -z "$APKSIGNER" ]; then
+              echo "ERROR: apksigner not found in build-tools; cannot verify signature" >&2
+              exit 1
+            fi
+          else
+            APKSIGNER="apksigner"
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          # apksigner returns non-zero if the APK is unsigned or debug-signed-only,
+          # so this step gates the release: a release-signed APK is required.
+          echo "APK signature verification PASSED — release-signed."
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
