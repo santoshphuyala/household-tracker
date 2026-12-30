@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   build-apk:
@@ -135,7 +136,7 @@ jobs:
               echo '```'
             } > /tmp/build-error.md
             cp /tmp/build-error.md "$GITHUB_STEP_SUMMARY"
-            gh issue create --title "APK build failed: Gradle error" --body-file /tmp/build-error.md 2>/dev/null || true
+            gh issue create --title "APK build failed: Gradle error" --body-file /tmp/build-error.md
           else
             echo "## No build log found at /tmp/gradle-build.log" >> "$GITHUB_STEP_SUMMARY"
           fi
