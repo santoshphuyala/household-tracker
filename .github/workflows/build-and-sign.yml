@@ -112,20 +112,31 @@ jobs:
 
       - name: Surface build errors
         if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -f /tmp/gradle-build.log ]; then
             {
               echo "## Gradle build failed"
               echo
               echo "### What went wrong"
-              awk '/What went wrong/{f=1} f{print} /BUILD SUCCESSFUL|BUILD FAILED/{if(f)exit}' /tmp/gradle-build.log | head -60
+              awk '/What went wrong/{f=1} f{print} /BUILD SUCCESSFUL|BUILD FAILED/{if(f)exit}' /tmp/gradle-build.log | head -80
               echo
               echo "### Resolution / cause lines"
-              grep -nE "Could not resolve|Could not find|Could not GET|Could not download|Caused by:|FAILURE:|Execution failed|error:|Exception" /tmp/gradle-build.log | head -40
+              grep -nE "Could not resolve|Could not find|Could not GET|Could not download|Caused by:|FAILURE:|Execution failed|error:|Exception" /tmp/gradle-build.log | head -50
               echo
-              echo "### Last 30 lines"
-              tail -30 /tmp/gradle-build.log
+              echo "### Last 40 lines"
+              tail -40 /tmp/gradle-build.log
             } >> "$GITHUB_STEP_SUMMARY"
+            # Also upload to a gist so the error is retrievable via the API
+            gist=$(mktemp)
+            {
+              echo "## Gradle build failed"
+              awk '/What went wrong/{f=1} f{print} /BUILD SUCCESSFUL|BUILD FAILED/{if(f)exit}' /tmp/gradle-build.log | head -80
+              grep -nE "Could not resolve|Could not find|Could not GET|Could not download|Caused by:|FAILURE:|Execution failed|error:" /tmp/gradle-build.log | head -50
+              tail -40 /tmp/gradle-build.log
+            } > "$gist"
+            gh gist create --desc "household-tracker gradle build error" --file "build-error.txt@$gist" 2>/dev/null || true
           else
             echo "## No build log found at /tmp/gradle-build.log" >> "$GITHUB_STEP_SUMMARY"
           fi
