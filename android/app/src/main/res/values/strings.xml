@@ -4,4 +4,5 @@
     <string name="title_activity_main">Household Tracker</string>
     <string name="package_name">com.santosh.householdtracker</string>
     <string name="custom_url_scheme">com.santosh.householdtracker</string>
+    <string name="app_copyright">Designed &amp; developed by Santosh Phuyal. &#169; 2026 Santosh Phuyal. All rights reserved.</string>
 </resources>

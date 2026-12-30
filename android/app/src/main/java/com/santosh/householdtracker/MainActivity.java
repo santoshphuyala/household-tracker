@@ -6,15 +6,16 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 
+import androidx.core.view.WindowInsetsControllerCompat;
+
 import com.getcapacitor.BridgeActivity;
 
 /**
  * Main activity for the Household Tracker app.
  *
  * Sets up the native notification channel used for reminders (so they appear
- * on the lockscreen) and configures the status bar to match the app's green
- * branding while letting the web content draw beneath it (the web app honours
- * safe-area insets itself).
+ * on the lockscreen) and configures the status bar so the web content starts
+ * cleanly below the status bar / notch — the top edge is never overlapped.
  */
 public class MainActivity extends BridgeActivity {
 
@@ -23,11 +24,14 @@ public class MainActivity extends BridgeActivity {
     private static final String CHANNEL_DESC =
             "Reminders for bills, chores and scheduled expenses. Shown on the lockscreen.";
 
+    // colorPrimaryDark (#0f4d40) — the brand-green status bar colour.
+    private static final int STATUS_BAR_COLOR = 0xFF0f4d40;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         createNotificationChannel();
-        applyWindowFlags();
+        applyWindowConfiguration();
     }
 
     /** Create the high-importance, lockscreen-visible notification channel. */
@@ -54,11 +58,25 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    /** Let the web app draw under the status bar for a seamless full-screen look. */
-    private void applyWindowFlags() {
-        getWindow().setFlags(
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-        );
+    /**
+     * Keep the top edge clean on notched devices.
+     *
+     * FLAG_LAYOUT_NO_LIMITS lets the web content draw under the status bar and the
+     * notch, which disturbs the top edge. Removing it lets the system lay the content
+     * out below the status bar, so the notch never overlaps the content. The status bar
+     * is painted in the brand green with light (white) icons for visibility.
+     */
+    private void applyWindowConfiguration() {
+        // Remove the flag that lets content bleed under the notch / status bar.
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+
+        // Paint the status bar in the brand green.
+        getWindow().setStatusBarColor(STATUS_BAR_COLOR);
+
+        // Light (white) status-bar icons so they remain visible on the dark green bar.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView())
+                .setAppearanceLightStatusBars(false);
+        }
     }
 }
