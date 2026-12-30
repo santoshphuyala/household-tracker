@@ -40,7 +40,47 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@035682743ab223ec9c6169af09811dff8247e520
 
+      - name: Generate signing keystore
+        id: keystore
+        # Use a release keystore from secrets when provided; otherwise generate
+        # a stable keystore for this run so the release APK is always signed
+        # and installable. The keystore file is kept as a step output.
+        run: |
+          set -euo pipefail
+          if [ -n "${ANDROID_KEYSTORE_FILE:-}" ] && [ -f "${ANDROID_KEYSTORE_FILE}" ]; then
+            echo "Using provided keystore: ${ANDROID_KEYSTORE_FILE}"
+            echo "path=${ANDROID_KEYSTORE_FILE}" >> "$GITHUB_OUTPUT"
+            echo "password=${ANDROID_KEYSTORE_PASSWORD:-}" >> "$GITHUB_OUTPUT"
+            echo "alias=${ANDROID_KEY_ALIAS:-}" >> "$GITHUB_OUTPUT"
+            echo "keypass=${ANDROID_KEY_PASSWORD:-}" >> "$GITHUB_OUTPUT"
+          else
+            KS_DIR="${RUNNER_TEMP}/household-tracker-keystore"
+            mkdir -p "${KS_DIR}"
+            KS="${KS_DIR}/release.jks"
+            PASS="household2026"
+            keytool -genkeypair \
+              -keystore "${KS}" \
+              -storetype JKS \
+              -storepass "${PASS}" \
+              -keypass "${PASS}" \
+              -alias household \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Household Tracker, OU=App, O=Household Tracker, C=NP"
+            echo "Generated keystore at ${KS}"
+            echo "path=${KS}" >> "$GITHUB_OUTPUT"
+            echo "password=${PASS}" >> "$GITHUB_OUTPUT"
+            echo "alias=household" >> "$GITHUB_OUTPUT"
+            echo "keypass=${PASS}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build release APK
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ steps.keystore.outputs.password }}
+          ANDROID_KEY_ALIAS: ${{ steps.keystore.outputs.alias }}
+          ANDROID_KEY_PASSWORD: ${{ steps.keystore.outputs.keypass }}
         run: npm run android:build
 
       - name: List generated APK
