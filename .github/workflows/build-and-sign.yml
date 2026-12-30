@@ -98,12 +98,12 @@ jobs:
       - name: Surface build errors as annotations
         if: failure()
         run: |
-          echo "::error::APK build failed. Relevant Gradle output:"
-          grep -nE "FAILURE:|What went wrong|Caused by:|error:|FAILED|Could not|Unresolved|Exception" /tmp/gradle-build.log | tail -40 | while IFS= read -r line; do
+          echo "::error::APK build failed. Gradle 'What went wrong' section:"
+          awk '/What went wrong/{f=1} f{print} /BUILD FAILED|BUILD SUCCESSFUL/{if(f)exit}' /tmp/gradle-build.log | tail -60 | while IFS= read -r line; do
             echo "::error::$line"
           done
-          echo "::error::Last 30 lines of build log:"
-          tail -30 /tmp/gradle-build.log | while IFS= read -r line; do
+          echo "::error::FAILURE lines:"
+          grep -nE "FAILURE:|Caused by:|error:|Could not|Unresolved" /tmp/gradle-build.log | tail -30 | while IFS= read -r line; do
             echo "::error::$line"
           done
         shell: bash
