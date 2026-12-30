@@ -91,19 +91,23 @@ jobs:
         run: |
           cd android
           set +e
-          ./gradlew assembleRelease --no-daemon 2>&1 | tee /tmp/gradle-build.log
-          status=${PIPESTATUS[0]}
+          # Send full Gradle output to a file only (not stdout) so the step
+          # log stays small and the error summary below is not truncated.
+          ./gradlew assembleRelease --no-daemon > /tmp/gradle-build.log 2>&1
+          status=$?
           if [ "$status" -ne 0 ]; then
-            echo ""
-            echo "===== BUILD FAILED — error summary ====="
+            echo "===== BUILD FAILED (exit $status) — error summary ====="
             echo "--- What went wrong ---"
             awk '/What went wrong/{f=1} f{print} /BUILD SUCCESSFUL|BUILD FAILED/{if(f)exit}' /tmp/gradle-build.log
-            echo "--- Could not resolve / find ---"
+            echo "--- Could not resolve / find / GET ---"
             grep -E "Could not resolve|Could not find|Could not GET|Could not download" /tmp/gradle-build.log | head -10
-            echo "--- Caused by (non-stacktrace) ---"
+            echo "--- Caused by lines ---"
             grep -E "^Caused by:" /tmp/gradle-build.log | head -10
+            echo "--- FAILURE lines ---"
+            grep -E "FAILURE:|Execution failed|error:" /tmp/gradle-build.log | head -10
             exit 1
           fi
+          echo "BUILD SUCCESSFUL"
         shell: bash
 
       - name: Surface build errors
