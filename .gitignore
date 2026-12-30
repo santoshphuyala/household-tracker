@@ -22,3 +22,19 @@ __pycache__/
 
 # Test artifacts
 coverage/
+
+# Capacitor web bundle (generated from source)
+www/
+
+# Android build artifacts & local config
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+
+# Release keystore secrets (never commit signing keys)
+*.keystore
+*.jks
