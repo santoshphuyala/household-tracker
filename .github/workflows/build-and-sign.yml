@@ -94,24 +94,24 @@ jobs:
           exit ${PIPESTATUS[0]}
         shell: bash
 
-      - name: Surface build errors as annotations
+      - name: Surface build errors
         if: failure()
         run: |
           if [ -f /tmp/gradle-build.log ]; then
-            echo "::error::=== Gradle 'What went wrong' section ==="
-            awk '/What went wrong/{f=1} f{print} /BUILD SUCCESSFUL|BUILD FAILED/{if(f)exit}' /tmp/gradle-build.log | head -80 | while IFS= read -r line; do
-              echo "::error::$line"
-            done
-            echo "::error::=== Resolution/cause lines ==="
-            grep -nE "Could not resolve|Could not find|Could not GET|Could not download|Caused by:|FAILURE:|Execution failed|error:" /tmp/gradle-build.log | head -50 | while IFS= read -r line; do
-              echo "::error::$line"
-            done
-            echo "::error::=== Last 25 lines ==="
-            tail -25 /tmp/gradle-build.log | while IFS= read -r line; do
-              echo "::error::$line"
-            done
+            {
+              echo "## Gradle build failed"
+              echo
+              echo "### What went wrong"
+              awk '/What went wrong/{f=1} f{print} /BUILD SUCCESSFUL|BUILD FAILED/{if(f)exit}' /tmp/gradle-build.log | head -60
+              echo
+              echo "### Resolution / cause lines"
+              grep -nE "Could not resolve|Could not find|Could not GET|Could not download|Caused by:|FAILURE:|Execution failed|error:|Exception" /tmp/gradle-build.log | head -40
+              echo
+              echo "### Last 30 lines"
+              tail -30 /tmp/gradle-build.log
+            } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "::error::No build log found at /tmp/gradle-build.log"
+            echo "## No build log found at /tmp/gradle-build.log" >> "$GITHUB_STEP_SUMMARY"
           fi
         shell: bash
 
