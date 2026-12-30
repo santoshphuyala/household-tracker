@@ -80,7 +80,7 @@ js = js.slice(0, cutIdx);
 js += `
 globalThis.__t = {
   bl, bs2ad, ad2bs, uid, today, dd, addD, rs, esc, when, fd, mkOf, cur, bk,
-  perDef, S, M, mCov, mSum, mo, cleanRec, cleanBackup, plan, applyR,
+  perDef, S, M, mCov, mSum, mo, pdaysM, pdays, pexp, pshare, cleanRec, cleanBackup, plan, applyR,
   undoRestore, RO,
   setRO: (o) => { RO = o; },
   getRO: () => RO,
@@ -150,10 +150,38 @@ eq('mCov Custom 3 months', mCov(S.d.water[2]), ['2083-01', '2083-02', '2083-03']
 S.d.water.push({ id: '4', d: '2026-04-20', per: 'Custom', perTo: '2026-05-15' });
 eq('mCov Custom 2 months', mCov(S.d.water[3]), ['2083-01', '2083-02']);
 
-// ---- Monthly spreading of custom-period values ----
+// ---- Monthly spreading of custom-period values (day-proportional) ----
+// Custom range 2026-04-20 → 2026-07-10 = 82 days, split 25/31/26 across BS months 2083-01/02/03.
 S.d.spend = [{ id: 'x', d: '2026-04-20', per: 'Custom', perTo: '2026-07-10', a: 300, c: 'Groceries' }];
-eq('mSum spread', mSum('spend', '2083-02', (x) => x.a), 100);
+eq('mSum spread day-proportional', mSum('spend', '2083-02', (x) => x.a), 300 * 31 / 82);
 eq('mSum total', mSum('spend', '2083-01', (x) => x.a) + mSum('spend', '2083-02', (x) => x.a) + mSum('spend', '2083-03', (x) => x.a), 300);
+
+// ---- Period-expense: per-day rate × days in the period ----
+const { pdaysM, pdays, pexp, pshare } = T;
+// Day period: 1 day
+eq('pdays Day', pdays({ d: '2026-04-20', per: 'Day' }), 1);
+eq('pdaysM Day', pdaysM({ d: '2026-04-20', per: 'Day' }), [{ m: '2083-01', n: 1 }]);
+// Month period: every day of that BS month (2083-01 = 31 days)
+eq('pdays Month', pdays({ d: '2026-04-20', per: 'Month' }), bl(2083)[0]);
+eq('pdaysM Month', pdaysM({ d: '2026-04-20', per: 'Month' }), [{ m: '2083-01', n: bl(2083)[0] }]);
+// Custom period: inclusive day count 2026-04-20 → 2026-07-10 = 82 days
+eq('pdays Custom', pdays({ d: '2026-04-20', per: 'Custom', perTo: '2026-07-10' }), 82);
+eq('pdaysM Custom split', pdaysM({ d: '2026-04-20', per: 'Custom', perTo: '2026-07-10' }), [{ m: '2083-01', n: 25 }, { m: '2083-02', n: 31 }, { m: '2083-03', n: 26 }]);
+// pexp: milk = litres × rate × days
+eq('pexp milk Day', pexp('milk', { l: 2, r: 50, per: 'Day' }), 100);
+eq('pexp milk Month', pexp('milk', { l: 2, r: 50, per: 'Month', d: '2026-04-20' }), 2 * 50 * bl(2083)[0]);
+// pexp: water/gas = cost × days
+eq('pexp water Day', pexp('water', { c: 100, per: 'Day' }), 100);
+eq('pexp gas Month', pexp('gas', { c: 100, per: 'Month', d: '2026-04-20' }), 100 * bl(2083)[0]);
+// pexp: rent/spend = amount × days
+eq('pexp rent Day', pexp('rent', { a: 500, per: 'Day' }), 500);
+eq('pexp spend Custom', pexp('spend', { a: 300, per: 'Custom', d: '2026-04-20', perTo: '2026-07-10' }), 300 * 82);
+// pshare: day-proportional monthly share; shares sum to the full pexp
+const cr = { a: 300, per: 'Custom', d: '2026-04-20', perTo: '2026-07-10' };
+eq('pshare spend 2083-02', pshare('spend', cr, '2083-02'), 300 * 82 * 31 / 82);
+eq('pshare spend sum', pshare('spend', cr, '2083-01') + pshare('spend', cr, '2083-02') + pshare('spend', cr, '2083-03'), 300 * 82);
+// pshare for a Day period returns the full pexp (single month)
+eq('pshare Day returns full', pshare('spend', { a: 100, per: 'Day', d: '2026-04-20' }, '2083-01'), 100);
 
 // ---- cleanRec validation ----
 eq('cleanRec clamps day', cleanRec('bills', { id: 1, n: 'x', day: 99, a: 100 }).day, 31);
